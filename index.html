@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>전국 어린이 보호구역 지도 대시보드 | Children Safety Zone Map</title>
+    
+    <!-- Google Font & FontAwesome -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <!-- Leaflet CSS & MarkerCluster CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+
+    <!-- Custom Style -->
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar Navigation & Filters -->
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <div class="brand">
+                    <i class="fa-solid fa-shield-cat brand-icon"></i>
+                    <div>
+                        <h1>어린이 보호구역 지도</h1>
+                        <p class="subtitle">전국 안전지점 및 CCTV 설치 현황</p>
+                    </div>
+                </div>
+                <button class="toggle-btn" id="sidebarToggle" title="사이드바 토글">
+                    <i class="fa-solid fa-bars"></i>
+                </button>
+            </div>
+
+            <div class="sidebar-content">
+                <!-- Summary Stats Cards -->
+                <section class="stats-section">
+                    <div class="section-title">
+                        <i class="fa-solid fa-chart-pie"></i> 현황 요약
+                    </div>
+                    <div class="stats-grid">
+                        <div class="stat-card total">
+                            <span class="stat-label">조회된 구역</span>
+                            <span class="stat-value" id="statTotal">0</span>
+                            <span class="stat-sub">개소</span>
+                        </div>
+                        <div class="stat-card installed">
+                            <span class="stat-label"><i class="fa-solid fa-video"></i> CCTV 설치</span>
+                            <span class="stat-value" id="statInstalled">0</span>
+                            <span class="stat-sub" id="statInstalledRate">0%</span>
+                        </div>
+                        <div class="stat-card missing">
+                            <span class="stat-label"><i class="fa-solid fa-video-slash"></i> CCTV 미설치</span>
+                            <span class="stat-value" id="statMissing">0</span>
+                            <span class="stat-sub" id="statMissingRate">0%</span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Search Input -->
+                <section class="filter-section">
+                    <div class="section-title">
+                        <i class="fa-solid fa-magnifying-glass"></i> 검색
+                    </div>
+                    <div class="search-box">
+                        <input type="text" id="searchInput" placeholder="시설명 또는 주소 검색..." autocomplete="off">
+                        <i class="fa-solid fa-xmark clear-btn" id="searchClear" style="display:none;"></i>
+                    </div>
+                </section>
+
+                <!-- Filter 1: CCTV 설치 여부 (Radio / Toggle) -->
+                <section class="filter-section">
+                    <div class="section-title">
+                        <i class="fa-solid fa-video"></i> CCTV 설치여부 필터
+                    </div>
+                    <div class="cctv-filter-options">
+                        <label class="radio-card active" data-value="ALL">
+                            <input type="radio" name="cctvFilter" value="ALL" checked>
+                            <span class="dot all-dot"></span>
+                            <span class="radio-label">전체</span>
+                        </label>
+                        <label class="radio-card blue-theme" data-value="Y">
+                            <input type="radio" name="cctvFilter" value="Y">
+                            <span class="dot blue-dot"></span>
+                            <span class="radio-label">설치 (파란색)</span>
+                        </label>
+                        <label class="radio-card red-theme" data-value="N">
+                            <input type="radio" name="cctvFilter" value="N">
+                            <span class="dot red-dot"></span>
+                            <span class="radio-label">미설치 (빨간색)</span>
+                        </label>
+                    </div>
+                </section>
+
+                <!-- Filter 2: 시설종류 (Checkboxes) -->
+                <section class="filter-section">
+                    <div class="filter-header-action">
+                        <div class="section-title">
+                            <i class="fa-solid fa-school"></i> 시설종류 필터
+                        </div>
+                        <div class="quick-actions">
+                            <button type="button" class="btn-text" id="selectAllTypes">전체선택</button>
+                            <span class="divider">|</span>
+                            <button type="button" class="btn-text" id="deselectAllTypes">전체해제</button>
+                        </div>
+                    </div>
+                    <div class="checkbox-group" id="facilityTypeGroup">
+                        <!-- Dynamically populated -->
+                        <div class="loading-spinner"><i class="fa-solid fa-spinner fa-spin"></i> 로딩 중...</div>
+                    </div>
+                </section>
+
+                <div class="reset-box">
+                    <button id="resetFiltersBtn" class="btn-reset">
+                        <i class="fa-solid fa-rotate-left"></i> 필터 초기화
+                    </button>
+                </div>
+            </div>
+
+            <div class="sidebar-footer">
+                <p>데이터 출처: 공공데이터포럼 전국어린이보호구역표준데이터</p>
+            </div>
+        </aside>
+
+        <!-- Main Map Area -->
+        <main class="main-content">
+            <!-- Mobile Toggle Bar -->
+            <div class="mobile-bar">
+                <button id="mobileMenuBtn" class="mobile-menu-btn">
+                    <i class="fa-solid fa-filter"></i> 필터 및 통계 보기
+                </button>
+                <div class="mobile-title">어린이 보호구역 지도</div>
+            </div>
+
+            <!-- Legend Overlay -->
+            <div class="map-legend">
+                <div class="legend-item">
+                    <span class="legend-marker blue"></span>
+                    <span>CCTV 설치</span>
+                </div>
+                <div class="legend-item">
+                    <span class="legend-marker red"></span>
+                    <span>CCTV 미설치</span>
+                </div>
+            </div>
+
+            <!-- Loading Overlay -->
+            <div class="map-loading-overlay" id="loadingOverlay">
+                <div class="spinner-box">
+                    <i class="fa-solid fa-shield-cat fa-bounce logo-spinner"></i>
+                    <p>전국 14,000여 개 보호구역 로딩 중...</p>
+                </div>
+            </div>
+
+            <!-- Leaflet Map Container -->
+            <div id="map"></div>
+        </main>
+    </div>
+
+    <!-- Leaflet JS & MarkerCluster JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+
+    <!-- Custom Script -->
+    <script src="app.js"></script>
+</body>
+</html>
